@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://cdn.bsky.app; connect-src 'self' https://bsky.social https://*.bsky.network; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="format-detection" content="telephone=no" />
+<meta name="theme-color" content="#0d1117" />
+<meta name="apple-mobile-web-app-title" content="返信アシスト" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<title>Reply Assistant</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <section id="view-home" class="view">
+      <header class="bar">
+        <h1>通知</h1>
+        <span id="sync-status" class="muted" role="status"></span>
+        <button id="sync-btn" class="primary">同期</button>
+      </header>
+      <div class="seg" id="home-filter">
+        <button data-v="unread" class="on">未対応</button>
+        <button data-v="all">すべて</button>
+        <button data-v="history">履歴</button>
+      </div>
+      <div class="row wrap">
+        <input type="search" id="home-search" placeholder="名前・本文で検索" aria-label="名前・本文で検索" />
+        <button id="home-sort">新しい順</button>
+      </div>
+      <ul id="home-list" class="cards"></ul>
+      <button id="home-more" class="wide" hidden>もっと見る</button>
+    </section>
+
+    <section id="view-post" class="view" hidden>
+      <header class="bar"><h1>投稿</h1><span class="muted">Blueskyのみ</span></header>
+      <div class="stack">
+        <label>テンプレートから呼び出す<select id="post-tpl"></select></label>
+        <label>本文<textarea id="post-text" rows="7" placeholder="投稿内容を入力..."></textarea></label>
+        <div class="row"><span id="post-count" class="muted grow">0 / 300</span><button id="post-to-tpl">テンプレートに登録</button></div>
+        <label class="filebtn">画像を選ぶ（最大4枚）<input type="file" id="post-files" accept="image/*" multiple /></label>
+        <div id="post-images" class="thumbs"></div>
+        <div class="row"><button id="post-draft" class="grow">下書き保存</button><button id="post-send" class="primary grow">投稿する</button></div>
+        <div id="post-result" role="status"></div>
+      </div>
+      <h2>下書き</h2>
+      <ul id="draft-list" class="cards"></ul>
+      <p class="muted">予約投稿はPC版で行います。</p>
+    </section>
+
+    <section id="view-templates" class="view" hidden>
+      <header class="bar"><h1>テンプレート</h1><button id="tpl-new" class="primary">新規</button></header>
+      <div class="seg" id="tpl-filter"><button data-v="reply" class="on">リプライ用</button><button data-v="post">投稿用</button></div>
+      <ul id="tpl-list" class="cards"></ul>
+    </section>
+
+    <section id="view-analytics" class="view" hidden>
+      <header class="bar"><h1>アナリティクス</h1><button id="an-refresh" class="primary">今すぐ更新</button></header>
+      <div class="row wrap">
+        <div class="seg grow" id="an-platform"><button data-v="bluesky" class="on">Bluesky</button><button data-v="x">X（過去の記録）</button></div>
+        <div class="seg grow" id="an-days"><button data-v="7" class="on">1週間</button><button data-v="30">1ヶ月</button><button data-v="9999">全期間</button></div>
+      </div>
+      <div id="an-body"></div>
+      <p class="muted">最新の投稿1件の実績です。スマホ版では、同期または更新をした日だけ記録されます。</p>
+    </section>
+
+    <section id="view-settings" class="view" hidden>
+      <header class="bar"><h1>設定</h1></header>
+      <h2>Blueskyログイン</h2>
+      <div id="login-state" class="card"></div>
+      <form id="login-form" class="card stack" hidden>
+        <label>ハンドル<input id="login-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="example.bsky.social" required /></label>
+        <label>スマホ専用のアプリパスワード<input id="login-pw" type="password" autocomplete="current-password" placeholder="xxxx-xxxx-xxxx-xxxx" required /></label>
+        <p class="muted">普段のログインパスワードは使えません。Blueskyの「設定 → プライバシーとセキュリティ → アプリパスワード」で、スマホ専用のものを発行してください。</p>
+        <button class="primary">ログイン</button>
+      </form>
+      <h2>データ</h2>
+      <div class="card stack">
+        <label class="filebtn">ファイルを読み込む（PC版・バックアップ）<input type="file" id="import-file" accept=".json,application/json" /></label>
+        <button id="export-btn">バックアップを書き出す</button>
+        <p class="muted" id="data-state"></p>
+        <p class="muted">ホーム画面からこのアプリを削除すると、中のデータも消えます。ときどきバックアップしてください。</p>
+      </div>
+      <h2>表示</h2>
+      <div class="card stack">
+        <label class="check"><input type="checkbox" id="set-images" />通知の画像を自動で表示する（通信量が増えます）</label>
+        <label class="check"><input type="checkbox" id="set-light" />ライト表示にする</label>
+      </div>
+      <h2>PC版の予約投稿の記録</h2>
+      <details class="card"><summary id="sched-count"></summary><ul id="sched-list" class="plain"></ul></details>
+    </section>
+  </main>
+
+  <nav id="tabs">
+    <button data-view="home" class="on"><span aria-hidden="true">💬</span>通知<b id="badge" hidden></b></button>
+    <button data-view="post"><span aria-hidden="true">✏️</span>投稿</button>
+    <button data-view="templates"><span aria-hidden="true">📋</span>テンプレ</button>
+    <button data-view="analytics"><span aria-hidden="true">📈</span>分析</button>
+    <button data-view="settings"><span aria-hidden="true">⚙️</span>設定</button>
+  </nav>
+
+  <dialog id="reply-dialog">
+    <div class="stack">
+      <header class="bar"><h2>返信を作成</h2><button data-close aria-label="閉じる">✕</button></header>
+      <p id="reply-to" class="muted"></p>
+      <blockquote id="reply-src"></blockquote>
+      <div class="row end"><label class="grow">呼び名（{name}に入ります）<input id="reply-nick" /></label><button id="reply-nick-save">登録</button></div>
+      <input type="search" id="reply-search" placeholder="テンプレートを検索" aria-label="テンプレートを検索" />
+      <div id="reply-tpls" class="chips"></div>
+      <label>送信内容<textarea id="reply-text" rows="5"></textarea></label>
+      <div class="row"><span id="reply-count" class="muted grow">0 / 300</span><button id="reply-send" class="primary">この内容で送信</button></div>
+      <p id="reply-error" class="error" role="alert"></p>
+    </div>
+  </dialog>
+
+  <dialog id="tpl-dialog">
+    <form id="tpl-form" class="stack">
+      <header class="bar"><h2>テンプレート</h2><button type="button" data-close aria-label="閉じる">✕</button></header>
+      <label>種類<select id="tpl-type"><option value="reply">リプライ用</option><option value="post">投稿用</option></select></label>
+      <label>トリガー<input id="tpl-trigger" required /></label>
+      <label>タイトル<input id="tpl-title" required /></label>
+      <label>本文（{name}は相手の呼び名に置き換わります）<textarea id="tpl-body" rows="6" required></textarea></label>
+      <label>キーワード（カンマ区切り）<input id="tpl-keywords" /></label>
+      <button class="primary">保存</button>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+  <button id="update-btn" class="primary" hidden>新しい版があります。タップで更新</button>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
